@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Red Social</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <h1>MiRed</h1>
+            <div class="user-menu" style="display: flex; align-items: center; gap: 15px; position: relative;">
+                
+                <div class="notif-wrapper" onclick="toggleNotifDropdown()">
+                    <span style="font-size: 20px; cursor: pointer;">🔔</span>
+                    {% if unread_notifs > 0 %}
+                        <span class="notif-badge" id="notif-count-badge">{{ unread_notifs }}</span>
+                    {% endif %}
+                    <div class="notif-dropdown" id="notif-dropdown">
+                        <h4>Notificaciones</h4>
+                        <div class="notif-list-scroll">
+                            {% for n in notifications %}
+                                <div class="notif-item {% if n.is_read == 0 %}unread{% endif %}">
+                                    <strong>{{ n.sender_name }}</strong> 
+                                    {% if n.type == 'like' %} le dio un me gusta a tu post.
+                                    {% elif n.type == 'comentario' %} comentó tu publicación.
+                                    {% elif n.type == 'compartido' %} compartió tu post.
+                                    {% elif n.type == 'mensaje' %} te envió un mensaje privado.
+                                    {% elif n.type == 'solicitud' %} te envió una solicitud de amistad.
+                                    {% endif %}
+                                    <small style="display:block; color:gray;">{{ n.timestamp }}</small>
+                                </div>
+                            {% else %}
+                                <p style="padding:10px; font-size:12px; color:gray; text-align:center;">No tienes notificaciones.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:5px; cursor:pointer;" onclick="window.location.href='/settings'">
+                    <img src="{{ url_for('static', filename=my_info.pfp_url) }}" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">
+                    <span><strong>{{ session['username'] }}</strong></span>
+                </div>
+                <a href="/logout" class="logout-btn">Salir</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <aside class="sidebar-left">
+            <ul>
+                <li class="active" onclick="window.location.href='/'">🏠 Inicio</li>
+                <li onclick="window.location.href='/settings'">⚙️ Ajustes de Perfil</li>
+                <li style="font-weight: bold; margin-top: 15px;">👥 Mis Amigos</li>
+                {% for friend in friends %}
+                    <li class="friend-item-list" onclick="openChat('{{ friend.id }}', '{{ friend.username }}')" style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; padding: 5px;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <img src="{{ url_for('static', filename=friend.pfp_url) }}" style="width:24px; height:24px; border-radius:50%; object-fit:cover;">
+                            <span>{{ friend.username }}</span>
+                        </div>
+                        {% if friend.is_online %}
+                            <span style="color:#42b72a; font-size:12px;">🟢</span>
+                        {% else %}
+                            <span style="color:#f02849; font-size:12px;">🔴</span>
+                        {% endif %}
+                    </li>
+                {% else %}
+                    <li style="font-size: 13px; color: gray; padding-left: 10px;">No tienes amigos.</li>
+                {% endfor %}
+            </ul>
+        </aside>
+
+        <main class="feed">
+            <div class="stories-wrapper">
+                <div class="story-bubble-add">
+                    <form action="/upload_story" method="POST" enctype="multipart/form-data" id="story-form">
+                        <label style="cursor:pointer; display:block; text-align:center;">
+                            <img src="{{ url_for('static', filename=my_info.pfp_url) }}" style="width:50px; height:50px; border-radius:50%; object-fit:cover; border:2px dashed #1877f2;">
+                            <span style="display:block; font-size:11px; margin-top:2px; font-weight:bold; color:#1877f2;">+ Historia</span>
+                            <input type="file" name="story_file" accept="image/*,video/*" style="display:none;" onchange="document.getElementById('story-form').submit()">
+                        </label>
+                    </form>
+                </div>
+
+                {% for s in stories %}
+                    <div class="story-bubble" onclick="viewStory('{{ s.username }}', '{{ s.items_b64 }}')">
+                        <img src="{{ url_for('static', filename=s.pfp_url) }}" class="story-avatar-ring">
+                        <span class="story-username-text">{{ s.username }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div id="story-viewer-modal" class="story-modal" onclick="closeStoryViewer()">
+                <div class="story-modal-content" onclick="event.stopPropagation()">
+                    <span class="close-story" onclick="closeStoryViewer()">✖</span>
+                    <h3 id="story-viewer-title" style="color:white; margin-bottom:10px;">Historia</h3>
+                    <div id="story-media-render"></div>
+                </div>
+            </div>
+
+            <div class="create-post">
+                <form action="/" method="POST" enctype="multipart/form-data">
+                    <textarea name="content" placeholder="¿Qué tienes en mente, {{ session['username'] }}?"></textarea>
+                    <div style="margin-top:10px; background:#f0f2f5; padding:8px; border-radius:6px; display:flex; align-items:center; justify-content:space-between;">
+                        <span style="font-size:13px; font-weight:bold; color:#65676b;">📸 Foto/Video:</span>
+                        <input type="file" name="media_file" accept="image/*,video/*" style="font-size:12px;">
+                    </div>
+                    <button type="submit">Publicar</button>
+                </form>
+            </div>
+
+            <div class="posts-list">
+                {% for post in posts %}
+                <div class="post-card">
+                    <div class="post-header">
+                        <img src="{{ url_for('static', filename=post['author_pfp']) }}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; margin-right:10px;">
+                        <div class="post-info">
+                            <strong>{{ post['author'] }}</strong>
+                            {% if post['is_shared'] %}
+                                <span class="share-label">🔄 compartió un post de <strong>{{ post['original_author'] }}</strong></span>
+                            {% endif %}
+                            <span>{{ post['created_timestamp'] }}</span>
+                        </div>
+                    </div>
+                    <div class="post-content">
+                        {% if post['content'] %}<p style="margin-bottom: 10px;">{{ post['content'] }}</p>{% endif %}
+                        {% if post['file_path'] %}
+                            <div class="post-media-container">
+                                {% if post['file_type'] == 'image' %}
+                                    <img src="{{ url_for('static', filename=post['file_path']) }}" class="responsive-media">
+                                {% elif post['file_type'] == 'video' %}
+                                    <video src="{{ url_for('static', filename=post['file_path']) }}" controls class="responsive-media"></video>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="post-counters"><span>👍 {{ post['likes'] }} Me gusta</span></div>
+                    <div class="post-actions">
+                        <form action="/like/{{ post['id'] }}" method="POST" style="flex:1;"><button type="submit" class="action-btn">👍 Me gusta</button></form>
+                        <button class="action-btn" onclick="document.getElementById('comment-input-{{ post.id }}').focus();">💬 Comentar</button>
+                        <form action="/share/{{ post['id'] }}" method="POST" style="flex:1;"><button type="submit" class="action-btn">🔄 Compartir</button></form>
+                    </div>
+
+                    <div class="comments-section">
+                        {% for comment in post['comments'] %}
+                        <div class="comment-item"><strong>{{ comment['author'] }}:</strong> <span>{{ comment['content'] }}</span></div>
+                        {% endfor %}
+                        <form action="/comment/{{ post['id'] }}" method="POST" class="comment-form">
+                            <input type="text" id="comment-input-{{ post.id }}" name="comment_content" placeholder="Escribe un comentario..." required>
+                            <button type="submit">Enviar</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </main>
+
+        <aside class="sidebar-right">
+            {% if friend_requests %}
+                <div class="requests-box" style="margin-bottom: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                    <h3 style="font-size:14px; color:#1877f2; margin-bottom:10px;">🔔 Solicitudes Recibidas</h3>
+                    {% for req in friend_requests %}
+                        <div style="display:flex; align-items:center; justify-content:space-between; font-size:13px; margin-bottom:12px;">
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <img src="{{ url_for('static', filename=req.pfp_url) }}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;">
+                                <strong>{{ req.username }}</strong>
+                            </div>
+                            <div style="display:flex; gap:3px;">
+                                <form action="/accept_request/{{ req.request_id }}" method="POST"><button type="submit" style="background:#42b72a; color:white; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer; font-weight:bold;">Sí</button></form>
+                                <form action="/reject_request/{{ req.request_id }}" method="POST"><button type="submit" style="background:#f02849; color:white; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer; font-weight:bold;">No</button></form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div style="background: white; padding: 15px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); position: relative;">
+                <h3 style="margin-bottom:10px; font-size:15px;">🔍 Buscar Usuarios</h3>
+                <div style="display:flex; gap:5px; margin-bottom:5px;">
+                    <input type="text" id="search-input" placeholder="Comienza a escribir..." autocomplete="off" style="flex:1; padding:8px; border:1px solid #ccd0d5; border-radius:4px; outline:none;" oninput="fetchSuggestions()">
+                </div>
+                
+                <div id="suggestions-box" style="display:none; background:white; border:1px solid #ccd0d5; border-radius:0 0 8px 8px; position:absolute; left:15px; right:15px; z-index:999; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-height:280px; overflow-y:auto; padding:5px;">
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <div id="chat-box" class="chat-box" style="display: none;">
+        <div class="chat-header" onclick="toggleChatBody()">
+            <span id="chat-window-title">Chat</span>
+            <span class="close-chat-x" onclick="closeChat(event)">✖</span>
+        </div>
+        <div id="chat-body" class="chat-body">
+            <div id="chat-messages" class="chat-messages"></div>
+            <div id="chat-file-preview" style="display:none; background:#e4e6eb; padding:5px; font-size:11px; font-weight:bold; color:#65676b; justify-content:space-between; align-items:center;">
+                <span id="chat-file-name">archivo.jpg</span>
+                <span style="cursor:pointer;" onclick="clearChatFile()">❌</span>
+            </div>
+            <div class="chat-input-area">
+                <input type="file" id="chat-file-input" accept="image/*,video/*" style="display:none;" onchange="previewChatFile()">
+                <button onclick="document.getElementById('chat-file-input').click()" style="font-size:18px; margin-right:4px;">📎</button>
+                <input type="text" id="chat-input-field" placeholder="Mensaje..." onkeypress="checkSend(event)">
+                <button onclick="sendMessage()" style="color:#1877f2; font-weight:bold;">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let activeFriendId = null;
+        let chatInterval = null;
+
+        function sendOnlinePing() {
+            fetch('/api/ping', { method: 'POST' });
+        }
+        setInterval(sendOnlinePing, 10000);
+        sendOnlinePing();
+
+        function toggleNotifDropdown() {
+            let menu = document.getElementById('notif-dropdown');
+            menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+            if(menu.style.display === 'block') {
+                fetch('/api/notifications/read', { method: 'POST' });
+                let badge = document.getElementById('notif-count-badge');
+                if(badge) badge.style.display = 'none';
+            }
+        }
+
+        // --- VISUALIZADOR DE HISTORIAS EN BASE64 ---
+        function viewStory(username, itemsB64) {
+            if(!itemsB64) return;
+            try {
+                // Decodificamos de forma segura el Base64 que viene desde Python
+                let decodedJson = atob(itemsB64);
+                let items = JSON.parse(decodedJson);
+                
+                if(!items || items.length === 0) return;
+                
+                document.getElementById('story-viewer-title').innerText = "Historias de " + username;
+                let container = document.getElementById('story-media-render');
+                container.innerHTML = '';
+                
+                let latest = items[0];
+                if(latest.type === 'image') {
+                    container.innerHTML = `<img src="/static/${latest.file}" style="max-width:100%; max-height:400px; border-radius:8px; object-fit:contain;">`;
+                } else {
+                    container.innerHTML = `<video src="/static/${latest.file}" controls autoplay style="max-width:100%; max-height:400px; border-radius:8px;"></video>`;
+                }
+                document.getElementById('story-viewer-modal').style.display = 'flex';
+            } catch(e) {
+                console.error("Error al renderizar la historia:", e);
+            }
+        }
+        
+        function closeStoryViewer() {
+            document.getElementById('story-viewer-modal').style.display = 'none';
+            document.getElementById('story-media-render').innerHTML = '';
+        }
+
+        // --- SUGERENCIAS EN TIEMPO REAL TIPO GOOGLE ---
+        function fetchSuggestions() {
+            let val = document.getElementById('search-input').value.trim();
+            let box = document.getElementById('suggestions-box');
+            if(val.length === 0) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            
+            fetch('/api/search_suggestions?q=' + encodeURIComponent(val))
+                .then(res => res.json())
+                .then(users => {
+                    box.innerHTML = '';
+                    if(users.length === 0) {
+                        box.innerHTML = '<p style="font-size:12px; color:gray; text-align:center; padding:10px;">No hay resultados</p>';
+                        box.style.display = 'block';
+                        return;
+                    }
+                    
+                    users.forEach(user => {
+                        let div = document.createElement('div');
+                        div.style.display = 'flex';
+                        div.style.alignItems = 'center';
+                        div.style.justifyContent = 'space-between';
+                        div.style.padding = '8px 5px';
+                        div.style.borderBottom = '1px solid #f0f2f5';
+                        
+                        let info = `
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <img src="/static/${user.pfp_url}" style="width:32px; height:32px; border-radius:50%; object-fit:cover;">
+                                <div style="display:flex; flex-direction:column;">
+                                    <strong style="font-size:13px; color:#1c1e21;">${user.username}</strong>
+                                    <small style="font-size:11px; color:gray;">${user.fullname || ''}</small>
+                                </div>
+                            </div>
+                        `;
+                        
+                        let actionBtn = '';
+                        if (user.friendship_status === 'accepted') {
+                            actionBtn = '<span style="font-size:11px; color:#42b72a; font-weight:bold;">👥 Amigos</span>';
+                        } else if (user.friendship_status === 'pending') {
+                            if (user.is_sender) {
+                                actionBtn = '<span style="font-size:11px; color:gray; font-style:italic;">⏳ Enviada</span>';
+                            } else {
+                                actionBtn = '<span style="font-size:11px; color:#1877f2; font-weight:bold;">📩 Pendiente</span>';
+                            }
+                        } else {
+                            actionBtn = `<button onclick="sendFriendRequest(${user.id}, this)" style="background:#1877f2; color:white; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer; font-weight:bold;">➕ Agregar</button>`;
+                        }
+                        
+                        div.innerHTML = info + `<div id="action-slot-${user.id}">${actionBtn}</div>`;
+                        box.appendChild(div);
+                    });
+                    box.style.display = 'block';
+                });
+        }
+
+        function sendFriendRequest(userId, buttonElement) {
+            buttonElement.disabled = true;
+            buttonElement.innerText = "Enviando...";
+            
+            fetch('/api/send_request/' + userId, { method: 'POST' })
+                .then(res => res.json())
+                .then(data => {
+                    if(data.status === 'ok') {
+                        let slot = document.getElementById('action-slot-' + userId);
+                        if(slot) {
+                            slot.innerHTML = '<span style="font-size:11px; color:gray; font-style:italic;">⏳ Enviada</span>';
+                        }
+                    } else {
+                        alert("Error: " + data.message);
+                        buttonElement.disabled = false;
+                        buttonElement.innerText = "➕ Agregar";
+                    }
+                }).catch(err => {
+                    buttonElement.disabled = false;
+                    buttonElement.innerText = "➕ Agregar";
+                });
+        }
+
+        document.addEventListener('click', function(e) {
+            let box = document.getElementById('suggestions-box');
+            let input = document.getElementById('search-input');
+            if(e.target !== box && e.target !== input) {
+                if(box) box.style.display = 'none';
+            }
+        });
+
+        // --- CHAT MULTIMEDIA ---
+        function openChat(friendId, friendName) {
+            activeFriendId = friendId;
+            document.getElementById('chat-window-title').innerText = "Chat con " + friendName;
+            document.getElementById('chat-box').style.display = 'block';
+            document.getElementById('chat-body').style.display = 'block';
+            loadMessages();
+            if(chatInterval) clearInterval(chatInterval);
+            chatInterval = setInterval(loadMessages, 2000);
+        }
+        
+        function closeChat(event) {
+            event.stopPropagation();
+            document.getElementById('chat-box').style.display = 'none';
+            if(chatInterval) clearInterval(chatInterval);
+        }
+        
+        function toggleChatBody() {
+            let body = document.getElementById('chat-body');
+            body.style.display = (body.style.display === 'none') ? 'block' : 'none';
+        }
+        
+        function previewChatFile() {
+            let fileInput = document.getElementById('chat-file-input');
+            if(fileInput.files.length > 0) {
+                document.getElementById('chat-file-name').innerText = "📷 " + fileInput.files[0].name;
+                document.getElementById('chat-file-preview').style.display = 'flex';
+            }
+        }
+        
+        function clearChatFile() {
+            document.getElementById('chat-file-input').value = '';
+            document.getElementById('chat-file-preview').style.display = 'none';
+        }
+
+        function loadMessages() {
+            if(!activeFriendId) return;
+            fetch('/get_messages/' + activeFriendId)
+                .then(res => res.json())
+                .then(messages => {
+                    let container = document.getElementById('chat-messages');
+                    container.innerHTML = '';
+                    messages.forEach(msg => {
+                        let div = document.createElement('div');
+                        div.className = 'chat-bubble ' + (msg.sender_id == "{{ session['user_id'] }}" ? 'me' : 'friend');
+                        let contentHtml = '';
+                        if(msg.message) contentHtml += `<div>${msg.message}</div>`;
+                        if(msg.file_path) {
+                            if(msg.file_type === 'image') contentHtml += `<img src="/static/${msg.file_path}" style="max-width:100%; border-radius:8px; margin-top:4px;">`;
+                            else if(msg.file_type === 'video') contentHtml += `<video src="/static/${msg.file_path}" controls style="max-width:100%; border-radius:8px; margin-top:4px;"></video>`;
+                        }
+                        div.innerHTML = `${contentHtml}<span class="chat-time">${msg.timestamp}</span>`;
+                        container.appendChild(div);
+                    });
+                    container.scrollTop = container.scrollHeight;
+                });
+        }
+
+        function sendMessage() {
+            let input = document.getElementById('chat-input-field');
+            let fileInput = document.getElementById('chat-file-input');
+            let text = input.value.trim();
+            if(!text && fileInput.files.length === 0 || !activeFriendId) return;
+            
+            let formData = new FormData();
+            formData.append('receiver_id', activeFriendId);
+            formData.append('message', text);
+            if(fileInput.files.length > 0) formData.append('chat_file', fileInput.files[0]);
+            
+            fetch('/send_message', { method: 'POST', body: formData }).then(res => res.json()).then(data => {
+                if(data.status === 'ok') {
+                    input.value = '';
+                    clearChatFile();
+                    loadMessages();
+                }
+            });
+        }
+        function checkSend(e) { if(e.key === 'Enter') sendMessage(); }
+    </script>
+</body>
+</html>

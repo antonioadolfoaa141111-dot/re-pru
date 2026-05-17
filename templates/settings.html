@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Configuración de Perfil - MiRed</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <h1 class="auth-logo">Ajustes de Perfil</h1>
+        <div class="auth-card" style="text-align: left;">
+            <form action="/settings" method="POST" enctype="multipart/form-data">
+                <div style="text-align: center; margin-bottom: 15px;">
+                    <img src="{{ url_for('static', filename=user.pfp_url) }}" style="width:100px; height:100px; border-radius:50%; object-fit:cover; border:2px solid #1877f2;">
+                    <label style="display:block; font-size:13px; font-weight:bold; margin-top:5px; color:#1877f2; cursor:pointer;">
+                        Cambiar Foto de Perfil
+                        <input type="file" name="pfp_file" accept="image/*" style="display:none;">
+                    </label>
+                </div>
+                
+                <label>Nombre Completo:</label>
+                <input type="text" name="fullname" value="{{ user.fullname or '' }}">
+                
+                <label>Biografía:</label>
+                <input type="text" name="bio" value="{{ user.bio or '' }}">
+                
+                <button type="submit" class="btn-login" style="margin-top:10px;">Guardar Cambios</button>
+            </form>
+            <a href="/" class="back-to-login" style="text-align:center;">⬅ Volver al Inicio</a>
+        </div>
+    </div>
+</body>
+</html>

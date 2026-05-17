@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Iniciar Sesión - MiRed</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-container" style="max-width: 800px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center;">
+        <div style="text-align: left;">
+            <h1 class="auth-logo" style="font-size: 50px;">MiRed</h1>
+            {% if accounts_data %}
+                <p style="font-size: 14px; color: #65676b; margin-bottom: 15px;">Inicios de sesión recientes:</p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    {% for acc in accounts_data %}
+                    <div class="recent-account-card" onclick="document.getElementById('user-input-field').value='{{ acc.username }}'" style="cursor:pointer; background:white; padding:10px; border-radius:8px; border:1px solid #ddd; text-align:center;">
+                        <img src="{{ url_for('static', filename=acc.pfp_url) }}" style="width:60px; height:60px; border-radius:50%; object-fit:cover; margin-bottom:5px;">
+                        <strong style="display:block; font-size:13px;">{{ acc.username }}</strong>
+                    </div>
+                    {% endfor %}
+                </div>
+                <a href="/clear_accounts" style="display:block; font-size:12px; margin-top:15px; color:#f02849;">Borrar historial de cuentas</a>
+            {% else %}
+                <p style="font-size: 18px; color: #1c1e21;">Conéctate con amigos y el mundo entero en MiRed.</p>
+            {% endif %}
+        </div>
+
+        <div class="auth-card">
+            <form action="/login" method="POST">
+                <input type="text" id="user-input-field" name="username" placeholder="Nombre de usuario" required>
+                <input type="password" name="password" placeholder="Contraseña" required>
+                <button type="submit" class="btn-login">Iniciar sesión</button>
+            </form>
+            <hr>
+            <a href="/register" class="btn-register-link">Crear cuenta nueva</a>
+        </div>
+    </div>
+</body>
+</html>

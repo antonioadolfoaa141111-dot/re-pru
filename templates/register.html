@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Registrarse - MiRed</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <h1 class="auth-logo">MiRed</h1>
+        <div class="auth-card">
+            <h2>Crear una cuenta</h2>
+            <p>Es rápido y fácil.</p>
+            <hr>
+            <form action="/register" method="POST">
+                <input type="text" name="username" placeholder="Usuario obligatorio (ej: antonio)" required>
+                <input type="password" name="password" placeholder="Contraseña obligatoria" required>
+                <input type="text" name="fullname" placeholder="Nombre completo (Opcional)">
+                <input type="text" name="bio" placeholder="Biografía corta (Opcional)">
+                <button type="submit" class="btn-signup">Registrarte</button>
+            </form>
+            <a href="/login" class="back-to-login">¿Ya tienes cuenta? Inicia sesión</a>
+        </div>
+    </div>
+</body>
+</html>
